@@ -157,7 +157,7 @@ def footer():
   </div>
   <div class="wrap footer-bottom">
     <span>&copy; {YEAR} {COMPANY}. All rights reserved.</span>
-    <span>Hyderabad, India</span>
+    <span>Enamelled winding wire manufacturer</span>
   </div>
 </footer>
 </body>
