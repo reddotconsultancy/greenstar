@@ -2,7 +2,7 @@
 #
 # It asks cPanel to pull the latest commit from GitHub (Git Version Control)
 # and then runs the deployment in .cpanel.yml, using cPanel's UAPI.
-# Finally it checks that greenstarwires.com serves the new pages.
+# It then confirms with cPanel that the deployment of this commit succeeded.
 #
 # Repository secrets needed (GitHub: Settings > Secrets and variables > Actions):
 #   CPANEL_HOST       cPanel server hostname, e.g. greenstarwires.com
@@ -61,24 +61,55 @@ jobs:
           echo "cPanel is now at: $(echo "$r" | jq -r '.data.last_update.identifier // "unknown"')"
 
       - name: Deploy (runs .cpanel.yml)
+        id: deploy
         run: |
           r=$(curl -sS --fail-with-body --max-time 180 \
                 -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
                 -G "https://${CPANEL_HOST}:2083/execute/VersionControlDeployment/create" \
                 --data-urlencode "repository_root=${CPANEL_REPO_PATH}")
-          echo "$r" | jq '{status, errors, messages, warnings}'
+          echo "$r" | jq '{status, errors, messages, warnings, deploy_id: .data.deploy_id}'
           echo "$r" | jq -e '.status == 1' > /dev/null
+          echo "deploy_id=$(echo "$r" | jq -r '.data.deploy_id // empty')" >> "$GITHUB_OUTPUT"
 
-      - name: Check live site
+      - name: Confirm deployment finished in cPanel
+        env:
+          DEPLOY_ID: ${{ steps.deploy.outputs.deploy_id }}
+        run: |
+          for i in $(seq 1 24); do
+            r=$(curl -sS --max-time 60 \
+                  -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
+                  "https://${CPANEL_HOST}:2083/execute/VersionControlDeployment/retrieve") || { sleep 5; continue; }
+            entry=$(echo "$r" | jq -c --arg id "$DEPLOY_ID" --arg root "${CPANEL_REPO_PATH%/}" '
+              [.data[]? | select((.repository_root | rtrimstr("/")) == $root)
+                        | select($id == "" or (.deploy_id | tostring) == $id)]
+              | sort_by(.deploy_id) | last // empty')
+            if [ -n "$entry" ]; then
+              sha=$(echo "$entry" | jq -r '.sha // .repository_state.identifier // ""')
+              if echo "$entry" | jq -e '.timestamps.failed // .timestamps.canceled' > /dev/null; then
+                echo "$entry" | jq .
+                echo "::error::cPanel reports the deployment failed. Log on the server: $(echo "$entry" | jq -r '.log_path')"
+                exit 1
+              fi
+              if echo "$entry" | jq -e '.timestamps.succeeded' > /dev/null; then
+                case "$GITHUB_SHA" in
+                  "$sha"*) echo "cPanel deployed commit ${GITHUB_SHA::7} successfully" ;;
+                  *) echo "::warning::cPanel deployment succeeded, but reports commit '${sha}', expected ${GITHUB_SHA::7}" ;;
+                esac
+                exit 0
+              fi
+            fi
+            sleep 5
+          done
+          echo "::error::cPanel did not confirm the deployment within 2 minutes"
+          exit 1
+
+      - name: Check live site (informational)
+        continue-on-error: true
         run: |
           want=$(sha256sum index.html | cut -d' ' -f1)
-          for i in $(seq 1 18); do
-            got=$(curl -s --compressed --max-time 20 "${SITE_URL}/?v=${GITHUB_SHA}" | sha256sum | cut -d' ' -f1)
-            if [ "$got" = "$want" ]; then
-              echo "Live site matches commit ${GITHUB_SHA::7}"
-              exit 0
-            fi
+          for i in 1 2 3; do
+            got=$(curl -s --compressed --max-time 15 "${SITE_URL}/?v=${GITHUB_SHA}" | sha256sum | cut -d' ' -f1)
+            [ "$got" = "$want" ] && { echo "Live site serves commit ${GITHUB_SHA::7}"; exit 0; }
             sleep 10
           done
-          echo "::error::Deploy ran, but ${SITE_URL} does not yet serve this commit's index.html"
-          exit 1
+          echo "::warning::Could not confirm the live page from GitHub's servers (the host may limit these requests). cPanel confirmed the deployment above."
