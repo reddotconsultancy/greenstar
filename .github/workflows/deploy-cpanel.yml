@@ -1,0 +1,84 @@
+# Deploys the site to cPanel after every push to the default branch.
+#
+# It asks cPanel to pull the latest commit from GitHub (Git Version Control)
+# and then runs the deployment in .cpanel.yml, using cPanel's UAPI.
+# Finally it checks that greenstarwires.com serves the new pages.
+#
+# Repository secrets needed (GitHub: Settings > Secrets and variables > Actions):
+#   CPANEL_HOST       cPanel server hostname, e.g. greenstarwires.com
+#   CPANEL_USER       cPanel username, e.g. greenstarwires
+#   CPANEL_TOKEN      cPanel API token (cPanel: Security > Manage API Tokens)
+#   CPANEL_REPO_PATH  Repository path shown in cPanel Git Version Control,
+#                     e.g. /home2/greenstarwires/repositories/greenstar
+
+name: Deploy to cPanel
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cpanel-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CPANEL_HOST: ${{ secrets.CPANEL_HOST }}
+      CPANEL_USER: ${{ secrets.CPANEL_USER }}
+      CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
+      CPANEL_REPO_PATH: ${{ secrets.CPANEL_REPO_PATH }}
+      SITE_URL: https://greenstarwires.com
+    steps:
+      - name: Check settings
+        run: |
+          missing=""
+          for v in CPANEL_HOST CPANEL_USER CPANEL_TOKEN CPANEL_REPO_PATH; do
+            [ -n "${!v}" ] || missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Add these repository secrets to enable cPanel deploys:$missing"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - name: Pull latest commit into cPanel
+        run: |
+          r=$(curl -sS --fail-with-body --max-time 180 \
+                -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
+                -G "https://${CPANEL_HOST}:2083/execute/VersionControl/update" \
+                --data-urlencode "repository_root=${CPANEL_REPO_PATH}" \
+                --data-urlencode "branch=${GITHUB_REF_NAME}")
+          echo "$r" | jq '{status, errors, messages, warnings}'
+          echo "$r" | jq -e '.status == 1' > /dev/null
+          echo "cPanel is now at: $(echo "$r" | jq -r '.data.last_update.identifier // "unknown"')"
+
+      - name: Deploy (runs .cpanel.yml)
+        run: |
+          r=$(curl -sS --fail-with-body --max-time 180 \
+                -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
+                -G "https://${CPANEL_HOST}:2083/execute/VersionControlDeployment/create" \
+                --data-urlencode "repository_root=${CPANEL_REPO_PATH}")
+          echo "$r" | jq '{status, errors, messages, warnings}'
+          echo "$r" | jq -e '.status == 1' > /dev/null
+
+      - name: Check live site
+        run: |
+          want=$(sha256sum index.html | cut -d' ' -f1)
+          for i in $(seq 1 18); do
+            got=$(curl -s --compressed --max-time 20 "${SITE_URL}/?v=${GITHUB_SHA}" | sha256sum | cut -d' ' -f1)
+            if [ "$got" = "$want" ]; then
+              echo "Live site matches commit ${GITHUB_SHA::7}"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Deploy ran, but ${SITE_URL} does not yet serve this commit's index.html"
+          exit 1

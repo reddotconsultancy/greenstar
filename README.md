@@ -13,6 +13,7 @@ Live: https://greenstarwires.com/ (deployed to cPanel with `.cpanel.yml`)
 - `tools/build_site.py`: generator for the pages, `robots.txt`, `sitemap.xml`, `.htaccess` and `.well-known/security.txt`
 - `.htaccess`: Apache settings for the cPanel host (custom 404 page, HTTPS, redirects for old WordPress addresses, security headers, caching)
 - `.cpanel.yml`: files copied to `public_html` on deploy
+- `.github/workflows/deploy-cpanel.yml`: deploys to cPanel automatically after each push
 
 ## Editing
 
@@ -33,3 +34,19 @@ visitor's email app with the enquiry filled in.
 
 The site address is `SITE_URL` in `tools/build_site.py` (currently `https://greenstarwires.com/`).
 Change it there and rebuild; every page, `robots.txt`, `sitemap.xml`, `.htaccess` and `security.txt` follow it.
+
+## Automatic deploy
+
+Every push to the default branch runs the "Deploy to cPanel" GitHub Action. It asks cPanel to pull
+the new commit, runs `.cpanel.yml`, then checks that greenstarwires.com serves the new pages.
+
+One-time setup, in GitHub under Settings > Secrets and variables > Actions > New repository secret:
+
+| Secret | Value |
+| --- | --- |
+| `CPANEL_HOST` | cPanel server hostname, e.g. `greenstarwires.com` |
+| `CPANEL_USER` | cPanel username, e.g. `greenstarwires` |
+| `CPANEL_TOKEN` | API token from cPanel > Security > Manage API Tokens |
+| `CPANEL_REPO_PATH` | Repository Path from cPanel > Git Version Control, e.g. `/home2/greenstarwires/repositories/greenstar` |
+
+Run it by hand from the Actions tab with "Run workflow" if needed.
