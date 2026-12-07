@@ -2,7 +2,7 @@
 
 Static website for Greenstar, manufacturer of enamelled copper and aluminium winding wire (Balanagar, Hyderabad).
 
-Live: https://reddotconsultancy.github.io/greenstar/
+Live: https://greenstarwires.com/ (deployed to cPanel with `.cpanel.yml`)
 
 ## Structure
 
@@ -10,12 +10,14 @@ Live: https://reddotconsultancy.github.io/greenstar/
 - `assets/css/style.css`, `assets/js/main.js`: styles and scripts
 - `assets/img/`: optimised WebP photos, icons and share image
 - `assets/fonts/`: self-hosted Inter font (SIL Open Font License)
-- `tools/build_site.py`: page generator
+- `tools/build_site.py`: generator for the pages, `robots.txt`, `sitemap.xml`, `.htaccess` and `.well-known/security.txt`
+- `.htaccess`: Apache settings for the cPanel host (custom 404 page, HTTPS, redirects for old WordPress addresses, security headers, caching)
+- `.cpanel.yml`: files copied to `public_html` on deploy
 
 ## Editing
 
-Contact details (email, phone, WhatsApp, address) and page text live in `tools/build_site.py`.
-After editing, rebuild the pages:
+The site address, contact details (email, phone, WhatsApp, address) and page text live in `tools/build_site.py`.
+After editing, rebuild the files, then commit, push and deploy from cPanel:
 
 ```bash
 python3 tools/build_site.py
@@ -27,7 +29,7 @@ No third-party scripts, fonts or trackers. Each page sets a strict Content Secur
 referrer policy and frame protection. The enquiry form sends nothing to a server; it opens the
 visitor's email app with the enquiry filled in.
 
-## Custom domain
+## Domain
 
-To serve on greenstarwires.com, add a `CNAME` file containing the domain, point DNS to GitHub Pages,
-and update `SITE_URL` in `tools/build_site.py`, `robots.txt`, `sitemap.xml` and `.well-known/security.txt`.
+The site address is `SITE_URL` in `tools/build_site.py` (currently `https://greenstarwires.com/`).
+Change it there and rebuild; every page, `robots.txt`, `sitemap.xml`, `.htaccess` and `security.txt` follow it.

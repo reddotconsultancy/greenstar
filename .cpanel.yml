@@ -2,7 +2,7 @@
 deployment:
   tasks:
     - export DEPLOYPATH=/home2/greenstarwires/public_html/
-    - /bin/cp index.html about.html products.html contact.html 404.html $DEPLOYPATH
+    - /bin/cp index.html about.html products.html contact.html 404.html .htaccess $DEPLOYPATH
     - /bin/cp robots.txt sitemap.xml site.webmanifest $DEPLOYPATH
     - /bin/cp favicon.ico favicon.svg apple-touch-icon.png $DEPLOYPATH
     - /bin/cp -R assets $DEPLOYPATH

@@ -1,3 +1,4 @@
 User-agent: *
 Allow: /
-Sitemap: https://reddotconsultancy.github.io/greenstar/sitemap.xml
+
+Sitemap: https://greenstarwires.com/sitemap.xml
