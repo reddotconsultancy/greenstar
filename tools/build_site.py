@@ -39,6 +39,9 @@ ICONS = {
     "menu": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>',
 }
 
+# Built-in size on every icon: if the stylesheet fails to load or is stale, icons stay small.
+ICONS = {k: v.replace("<svg ", '<svg width="24" height="24" ', 1) for k, v in ICONS.items()}
+
 NAV = [("index.html", "Home"), ("about.html", "About"), ("products.html", "Products"), ("contact.html", "Contact")]
 
 
@@ -61,6 +64,11 @@ def logo(white=False):
     src = "logo-white.svg" if white else "logo.svg"
     return (f'<a class="logo" href="index.html" aria-label="{COMPANY} home">'
             f'<img src="assets/img/{src}" width="633" height="171" alt="{COMPANY}"></a>')
+
+
+def asset_version(rel):
+    import hashlib
+    return hashlib.sha256((ROOT / rel).read_bytes()).hexdigest()[:10]
 
 
 def head(title, desc, path):
@@ -108,8 +116,8 @@ def head(title, desc, path):
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="site.webmanifest">
 <link rel="preload" href="assets/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/style.css">
-<script src="assets/js/main.js" defer></script>
+<link rel="stylesheet" href="assets/css/style.css?v={asset_version("assets/css/style.css")}">
+<script src="assets/js/main.js?v={asset_version("assets/js/main.js")}" defer></script>
 <script type="application/ld+json">{json.dumps(org, separators=(",", ":"))}</script>
 </head>
 <body>
