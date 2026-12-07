@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE_URL = "https://greenstarwires.com/"   # keep the trailing slash
 COMPANY = "Greenstar"
 EMAIL = "ratikagarwal123@gmail.com"
-PHONE = ""            # e.g. "+91 98765 43210"; leave empty to hide
+PHONE = "+91 90521 40000"   # leave empty to hide
 WHATSAPP = ""         # digits only with country code, e.g. "919876543210"
 ADDRESS_LINES = ["Balanagar", "Hyderabad, Telangana", "India"]
 MAPS_URL = "https://www.google.com/maps/search/?api=1&query=Balanagar%2C+Hyderabad%2C+Telangana"
@@ -166,7 +166,8 @@ def footer():
 
 
 def cta():
-    return """<section class="section" aria-label="Enquiry">
+    call = f'\n        <a class="btn btn-ghost" href="{phone_href()}">Call {escape(PHONE)}</a>' if PHONE else ""
+    return f"""<section class="section" aria-label="Enquiry">
   <div class="wrap">
     <div class="cta">
       <div>
@@ -174,7 +175,7 @@ def cta():
         <p>Share the wire type, size and quantity. Our sales team will respond with a quotation.</p>
       </div>
       <div class="actions">
-        <a class="btn btn-light" href="contact.html#enquiry">Send an Enquiry</a>
+        <a class="btn btn-light" href="contact.html#enquiry">Send an Enquiry</a>{call}
       </div>
     </div>
   </div>
@@ -676,6 +677,10 @@ Options -Indexes
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase {root}
+
+  # Use the address without www
+  RewriteCond %{{HTTP_HOST}} ^www\.(.+)$ [NC]
+  RewriteRule ^ https://%1%{{REQUEST_URI}} [L,R=301]
 
   # Always use HTTPS
   RewriteCond %{{HTTPS}} off
