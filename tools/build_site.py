@@ -572,8 +572,8 @@ def page_contact():
     <div>
       <h2>Get in touch</h2>
       <ul class="info">
-        <li><div class="ico">{ICONS["mail"]}</div><div><small>Email</small><a href="mailto:{EMAIL}">{EMAIL}</a></div></li>
         {phone_li}
+        <li><div class="ico">{ICONS["mail"]}</div><div><small>Email</small><a href="mailto:{EMAIL}">{EMAIL}</a></div></li>
         {wa_li}
         <li><div class="ico">{ICONS["pin"]}</div><div><small>Address</small><span>{"<br>".join(ADDRESS_LINES)}</span><br><a href="{MAPS_URL}" rel="noopener noreferrer" target="_blank" class="map-link">View on map &rarr;</a></div></li>
       </ul>
