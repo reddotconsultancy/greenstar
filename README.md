@@ -35,10 +35,18 @@ visitor's email app with the enquiry filled in.
 The site address is `SITE_URL` in `tools/build_site.py` (currently `https://greenstarwires.com/`).
 Change it there and rebuild; every page, `robots.txt`, `sitemap.xml`, `.htaccess` and `security.txt` follow it.
 
+## Search engines
+
+- Pages are served at clean addresses (`/about`, `/products`, `/contact`). `.htaccess` redirects the `.html` and old WordPress addresses to them.
+- Each page has a unique title and description, a canonical link, Open Graph and Twitter tags, and structured data (LocalBusiness, WebSite, breadcrumbs, and an FAQ on the products page).
+- `sitemap.xml` lists every page with its images.
+- After each deploy the workflow notifies Bing and other IndexNow search engines. The key file is `<INDEXNOW_KEY>.txt` in the site root.
+- To verify the site in Google Search Console or Bing Webmaster Tools, paste the meta tag code into `GOOGLE_VERIFICATION` or `BING_VERIFICATION` in `tools/build_site.py`, rebuild and push. Then submit `https://greenstarwires.com/sitemap.xml`.
+
 ## Automatic deploy
 
 Every push to the default branch runs the "Deploy to cPanel" GitHub Action. It asks cPanel to pull
-the new commit, runs `.cpanel.yml`, then checks that greenstarwires.com serves the new pages.
+the new commit, runs `.cpanel.yml`, checks that greenstarwires.com serves the new pages and notifies search engines.
 
 One-time setup, in GitHub under Settings > Secrets and variables > Actions > New repository secret:
 

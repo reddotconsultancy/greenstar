@@ -1,7 +1,34 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://greenstarwires.com/</loc><priority>1.0</priority></url>
-  <url><loc>https://greenstarwires.com/products.html</loc><priority>0.9</priority></url>
-  <url><loc>https://greenstarwires.com/about.html</loc><priority>0.7</priority></url>
-  <url><loc>https://greenstarwires.com/contact.html</loc><priority>0.8</priority></url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  <url>
+    <loc>https://greenstarwires.com/</loc>
+    <lastmod>2026-12-07</lastmod>
+    <priority>1.0</priority>
+    <image:image><image:loc>https://greenstarwires.com/assets/img/winding-wire-manufacturing-plant-hyderabad-1600.webp</image:loc></image:image>
+    <image:image><image:loc>https://greenstarwires.com/assets/img/enamelled-copper-winding-wire-spool-1600.webp</image:loc></image:image>
+    <image:image><image:loc>https://greenstarwires.com/assets/img/aluminium-winding-wire-greenstar-1600.webp</image:loc></image:image>
+  </url>
+  <url>
+    <loc>https://greenstarwires.com/products</loc>
+    <lastmod>2026-12-07</lastmod>
+    <priority>0.9</priority>
+    <image:image><image:loc>https://greenstarwires.com/assets/img/enamelled-copper-winding-wire-spool-1600.webp</image:loc></image:image>
+    <image:image><image:loc>https://greenstarwires.com/assets/img/enamelled-copper-wire-spools-1600.webp</image:loc></image:image>
+    <image:image><image:loc>https://greenstarwires.com/assets/img/aluminium-winding-wire-greenstar-1600.webp</image:loc></image:image>
+    <image:image><image:loc>https://greenstarwires.com/assets/img/aluminium-winding-wire-carton-1600.webp</image:loc></image:image>
+  </url>
+  <url>
+    <loc>https://greenstarwires.com/about</loc>
+    <lastmod>2026-12-07</lastmod>
+    <priority>0.7</priority>
+    <image:image><image:loc>https://greenstarwires.com/assets/img/enamelled-wire-production-line-1600.webp</image:loc></image:image>
+    <image:image><image:loc>https://greenstarwires.com/assets/img/super-enamelled-copper-wire-spools-1600.webp</image:loc></image:image>
+    <image:image><image:loc>https://greenstarwires.com/assets/img/copper-winding-wire-spools-1600.webp</image:loc></image:image>
+    <image:image><image:loc>https://greenstarwires.com/assets/img/enamelled-copper-wire-close-up-1600.webp</image:loc></image:image>
+  </url>
+  <url>
+    <loc>https://greenstarwires.com/contact</loc>
+    <lastmod>2026-12-07</lastmod>
+    <priority>0.8</priority>
+  </url>
 </urlset>

@@ -23,6 +23,11 @@ WA_MESSAGE = "Hello Greenstar, I would like to enquire about your copper winding
 ADDRESS_LINES = ["Balanagar", "Hyderabad, Telangana", "India"]
 MAPS_URL = "https://www.google.com/maps/search/?api=1&query=Balanagar%2C+Hyderabad%2C+Telangana"
 YEAR = "2026"
+# Search engine verification codes (paste the content="..." value from Google Search Console / Bing Webmaster Tools)
+GOOGLE_VERIFICATION = ""
+BING_VERIFICATION = ""
+# IndexNow key (public by design): lets Bing and other engines know when pages change
+INDEXNOW_KEY = "8cf39dd412ab20d42fba54e6cd269432"
 # -----------------------------------------------------------------------
 
 
@@ -43,6 +48,32 @@ ICONS = {
 ICONS = {k: v.replace("<svg ", '<svg width="24" height="24" ', 1) for k, v in ICONS.items()}
 
 NAV = [("index.html", "Home"), ("about.html", "About"), ("products.html", "Products"), ("contact.html", "Contact")]
+
+# Public, extension-free address of each page (the .htaccess serves about.html at /about, etc.)
+CLEAN = {"index.html": "", "about.html": "about", "products.html": "products", "contact.html": "contact"}
+
+
+def clean_links(html):
+    """Rewrite internal links to the clean addresses."""
+    html = html.replace('href="index.html"', 'href="./"')
+    for f, c in CLEAN.items():
+        if c:
+            html = html.replace(f'href="{f}', f'href="{c}')
+    return html
+
+
+# Keyword-friendly image file names (assets/img/<name>-800.webp and -1600.webp)
+IMG = {
+    "hero": "winding-wire-manufacturing-plant-hyderabad",
+    "line": "enamelled-wire-production-line",
+    "cu_spool": "enamelled-copper-winding-wire-spool",
+    "cu_stack": "super-enamelled-copper-wire-spools",
+    "cu_trio": "enamelled-copper-wire-spools",
+    "al_spool": "aluminium-winding-wire-greenstar",
+    "al_pack": "aluminium-winding-wire-carton",
+    "pair": "copper-winding-wire-spools",
+    "detail": "enamelled-copper-wire-close-up",
+}
 
 
 def wa_href():
@@ -71,27 +102,59 @@ def asset_version(rel):
     return hashlib.sha256((ROOT / rel).read_bytes()).hexdigest()[:10]
 
 
-def head(title, desc, path):
-    url = SITE_URL + ("" if path == "index.html" else path)
-    org = {
-        "@context": "https://schema.org",
-        "@type": "Organization",
+def head(title, desc, path, graph=(), crumb=None, preload=None):
+    url = SITE_URL + CLEAN.get(path, path)
+    biz_id, site_id = SITE_URL + "#business", SITE_URL + "#website"
+    business = {
+        "@type": "LocalBusiness",
+        "@id": biz_id,
         "name": COMPANY,
+        "alternateName": "Greenstar Winding Wires",
+        "description": "Manufacturer of super enamelled copper winding wire and aluminium winding wire in Balanagar, Hyderabad, Telangana.",
         "url": SITE_URL,
-        "logo": SITE_URL + "assets/img/icon-512.png",
+        "logo": {"@type": "ImageObject", "url": SITE_URL + "assets/img/icon-512.png", "width": 512, "height": 512},
+        "image": [SITE_URL + "assets/img/og-image.jpg", SITE_URL + f"assets/img/{IMG['hero']}-1600.webp"],
         "email": EMAIL,
-        "address": {"@type": "PostalAddress", "addressLocality": "Balanagar, Hyderabad",
+        "address": {"@type": "PostalAddress", "streetAddress": "Balanagar", "addressLocality": "Hyderabad",
                     "addressRegion": "Telangana", "addressCountry": "IN"},
-        "makesOffer": [{"@type": "Offer", "itemOffered": {"@type": "Product", "name": n}}
-                       for n in ("Enamelled Copper Winding Wire", "Aluminium Winding Wire")],
+        "areaServed": {"@type": "Country", "name": "India"},
+        "knowsAbout": ["Enamelled copper winding wire", "Super enamelled copper wire", "Aluminium winding wire",
+                       "Magnet wire", "Motor and transformer winding"],
     }
     if PHONE:
-        org["telephone"] = PHONE
+        business["telephone"] = PHONE
+        business["contactPoint"] = [{"@type": "ContactPoint", "contactType": "sales", "telephone": PHONE,
+                                     "email": EMAIL, "areaServed": "IN", "availableLanguage": ["English"]}]
+    page_type = {"about.html": "AboutPage", "contact.html": "ContactPage"}.get(path, "WebPage")
+    webpage = {"@type": page_type, "@id": url + "#webpage", "url": url, "name": title, "description": desc,
+               "inLanguage": "en-IN", "isPartOf": {"@id": site_id}, "about": {"@id": biz_id}}
+    nodes = [business,
+             {"@type": "WebSite", "@id": site_id, "url": SITE_URL, "name": COMPANY, "inLanguage": "en-IN",
+              "publisher": {"@id": biz_id}},
+             webpage]
+    if crumb:
+        webpage["breadcrumb"] = {"@id": url + "#breadcrumb"}
+        nodes.append({"@type": "BreadcrumbList", "@id": url + "#breadcrumb", "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": "Home", "item": SITE_URL},
+            {"@type": "ListItem", "position": 2, "name": crumb, "item": url}]})
+    nodes += list(graph)
+    ld = json.dumps({"@context": "https://schema.org", "@graph": nodes}, ensure_ascii=False, separators=(",", ":"))
+    verify = ""
+    if GOOGLE_VERIFICATION:
+        verify += f'<meta name="google-site-verification" content="{escape(GOOGLE_VERIFICATION)}">\n'
+    if BING_VERIFICATION:
+        verify += f'<meta name="msvalidate.01" content="{escape(BING_VERIFICATION)}">\n'
+    pre = ""
+    if preload:
+        pre = (f'<link rel="preload" as="image" href="assets/img/{preload}-1600.webp" '
+               f'imagesrcset="assets/img/{preload}-800.webp 800w, assets/img/{preload}-1600.webp 1600w" '
+               f'imagesizes="100vw" fetchpriority="high">\n')
+    og_img = SITE_URL + "assets/img/og-image.jpg"
     csp = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
            "font-src 'self'; connect-src 'self'; form-action 'self' mailto:; base-uri 'self'; "
            "object-src 'none'; manifest-src 'self'; upgrade-insecure-requests")
     return f"""<!DOCTYPE html>
-<html lang="en">
+<html lang="en-IN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -100,29 +163,42 @@ def head(title, desc, path):
 <meta http-equiv="X-Content-Type-Options" content="nosniff">
 <title>{escape(title)}</title>
 <meta name="description" content="{escape(desc)}">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
 <link rel="canonical" href="{url}">
+{verify}<meta name="geo.region" content="IN-TG">
+<meta name="geo.placename" content="Hyderabad">
 <meta name="theme-color" content="#0b4a2a">
 <meta property="og:type" content="website">
+<meta property="og:locale" content="en_IN">
 <meta property="og:site_name" content="{COMPANY}">
 <meta property="og:title" content="{escape(title)}">
 <meta property="og:description" content="{escape(desc)}">
 <meta property="og:url" content="{url}">
-<meta property="og:image" content="{SITE_URL}assets/img/og-image.jpg">
+<meta property="og:image" content="{og_img}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Greenstar enamelled copper and aluminium winding wire, Hyderabad">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{escape(title)}">
+<meta name="twitter:description" content="{escape(desc)}">
+<meta name="twitter:image" content="{og_img}">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="site.webmanifest">
 <link rel="preload" href="assets/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/style.css?v={asset_version("assets/css/style.css")}">
+{pre}<link rel="stylesheet" href="assets/css/style.css?v={asset_version("assets/css/style.css")}">
 <script src="assets/js/main.js?v={asset_version("assets/js/main.js")}" defer></script>
-<script type="application/ld+json">{json.dumps(org, separators=(",", ":"))}</script>
+<script type="application/ld+json">{ld}</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 """
+
+
+def breadcrumb(name):
+    return (f'<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="index.html">Home</a></li>'
+            f'<li aria-current="page">{name}</li></ol></nav>')
 
 
 def header(path):
@@ -226,16 +302,16 @@ def apps_html():
 # ------------------------------------------------------------------ HOME
 def page_home():
     p = "index.html"
-    return head("Greenstar | Enamelled Copper and Aluminium Winding Wire, Hyderabad",
-                "Greenstar manufactures enamelled copper and aluminium winding wire for motors, transformers and electrical equipment. Based in Balanagar, Hyderabad.",
-                p) + header(p) + f"""<main id="main">
+    return head("Winding Wire Manufacturer in Hyderabad | Greenstar",
+                "Greenstar manufactures super enamelled copper winding wire and aluminium winding wire in Balanagar, Hyderabad. Class 180 °C, IEC and NEMA. Dealer enquiries welcome.",
+                p, preload=IMG["hero"]) + header(p) + f"""<main id="main">
 <section class="hero">
-  {picture("hero-factory", "Enamelling and winding line at the Greenstar plant", sizes="100vw", eager=True, h=1183)}
+  {picture(IMG["hero"], "Winding wire enamelling line at the Greenstar plant in Hyderabad", sizes="100vw", eager=True, h=1183)}
   <div class="wrap">
     <div class="hero-inner">
-      <span class="eyebrow">Winding Wire Manufacturer</span>
+      <span class="eyebrow">Winding Wire Manufacturer, Hyderabad</span>
       <h1>Enamelled Copper and Aluminium Winding Wire</h1>
-      <p>Supplying motor and transformer manufacturers, rewinding workshops and dealers across India from our plant in Hyderabad.</p>
+      <p>Super enamelled copper and aluminium winding wire for motor and transformer manufacturers, rewinding workshops and dealers across India, made at our plant in Balanagar, Hyderabad.</p>
       <div class="actions">
         <a class="btn btn-light" href="products.html">View Products</a>
         <a class="btn btn-ghost" href="contact.html#enquiry">Request a Quote</a>
@@ -259,26 +335,26 @@ def page_home():
   <div class="wrap">
     <div class="section-head">
       <span class="eyebrow">Products</span>
-      <h2>Our product range</h2>
-      <p>Round enamelled winding wire supplied on spools in a wide range of sizes.</p>
+      <h2>Winding wire products</h2>
+      <p>Round enamelled winding wire in SWG and metric sizes, supplied on spools.</p>
     </div>
     <div class="grid-2">
       <article class="card">
-        <div class="card-img">{picture("copper-spool", "Spool of enamelled copper winding wire")}</div>
+        <div class="card-img">{picture(IMG["cu_spool"], "Spool of Greenstar super enamelled copper winding wire")}</div>
         <div class="card-body">
           <h3>Enamelled Copper Winding Wire</h3>
           <ul class="tags"><li>Class 180 °C</li><li>IEC / NEMA</li><li>SWG and mm sizes</li></ul>
-          <p>High conductivity copper conductor with enamel insulation for motors, transformers, fans and coils.</p>
-          <a class="link" href="products.html#copper">Specifications &rarr;</a>
+          <p>Super enamelled copper wire with a high conductivity conductor for motors, transformers, fans and coils.</p>
+          <a class="link" href="products.html#copper">Copper wire specifications &rarr;</a>
         </div>
       </article>
       <article class="card">
-        <div class="card-img">{picture("aluminium-spool", "Greenstar aluminium winding wire spools with carton")}</div>
+        <div class="card-img">{picture(IMG["al_spool"], "Greenstar enamelled aluminium winding wire spool and carton")}</div>
         <div class="card-body">
           <h3>Aluminium Winding Wire</h3>
           <ul class="tags"><li>Class 180 °C</li><li>IEC / NEMA</li><li>Lightweight</li></ul>
           <p>Enamelled aluminium conductor offering lower weight and cost for transformers, ballasts and motors.</p>
-          <a class="link" href="products.html#aluminium">Specifications &rarr;</a>
+          <a class="link" href="products.html#aluminium">Aluminium wire specifications &rarr;</a>
         </div>
       </article>
     </div>
@@ -297,18 +373,18 @@ def page_home():
 
 <section class="section">
   <div class="wrap split">
-    <div class="split-img">{picture("factory-line", "Spools on the Greenstar production line")}</div>
+    <div class="split-img">{picture(IMG["line"], "Enamelled copper wire spools on the Greenstar production line")}</div>
     <div>
       <span class="eyebrow">About Greenstar</span>
-      <h2>Manufacturing in Hyderabad</h2>
-      <p class="lead">Greenstar produces enamelled winding wire at its facility in Balanagar, Hyderabad, serving industrial buyers and trade partners.</p>
+      <h2>Winding wire manufacturer in Hyderabad</h2>
+      <p class="lead">Greenstar produces enamelled winding wire at its plant in Balanagar, Hyderabad, Telangana, for industrial buyers and trade partners across India.</p>
       <ul class="checks">
         <li>Copper and aluminium winding wire from one supplier</li>
         <li>Sizes in SWG and metric to customer requirement</li>
         <li>Packed on standard spools in branded cartons</li>
         <li>Supply to OEMs, rewinders and dealers</li>
       </ul>
-      <div class="actions mt"><a class="btn btn-outline" href="about.html">About Us</a></div>
+      <div class="actions mt"><a class="btn btn-outline" href="about.html">About Greenstar</a></div>
     </div>
   </div>
 </section>
@@ -317,7 +393,7 @@ def page_home():
   <div class="wrap">
     <div class="section-head">
       <span class="eyebrow">Applications</span>
-      <h2>Where our wire is used</h2>
+      <h2>Applications of our winding wire</h2>
     </div>
     <ul class="apps">{apps_html()}</ul>
   </div>
@@ -329,14 +405,14 @@ def page_home():
 # ----------------------------------------------------------------- ABOUT
 def page_about():
     p = "about.html"
-    return head("About Us | Greenstar Winding Wires",
-                "Greenstar is a manufacturer of enamelled copper and aluminium winding wire based in Balanagar, Hyderabad, Telangana.",
-                p) + header(p) + f"""<main id="main">
+    return head("About Greenstar | Winding Wire Manufacturer, Hyderabad",
+                "Greenstar is a manufacturer of super enamelled copper and aluminium winding wire in Balanagar, Hyderabad, Telangana, supplying OEMs, rewinders and dealers across India.",
+                p, crumb="About") + header(p) + f"""<main id="main">
 <section class="page-hero">
   <div class="wrap">
-    <span class="eyebrow">About Us</span>
-    <h1>About Greenstar</h1>
-    <p>Enamelled winding wire manufacturer based in Balanagar, Hyderabad.</p>
+    {breadcrumb("About")}
+    <h1>About Greenstar Winding Wires</h1>
+    <p>Enamelled winding wire manufacturer based in Balanagar, Hyderabad, Telangana.</p>
   </div>
 </section>
 
@@ -344,11 +420,11 @@ def page_about():
   <div class="wrap split">
     <div>
       <h2>Who we are</h2>
-      <p class="lead">Greenstar manufactures enamelled copper and aluminium winding wire for the electrical industry.</p>
+      <p class="lead">Greenstar manufactures super enamelled copper winding wire and aluminium winding wire for the electrical industry.</p>
       <p>Our wire is used in motors, transformers, fans, pumps and a wide range of electrical equipment. We supply manufacturers, rewinding workshops and dealer networks, with products made to IEC and NEMA standards.</p>
       <p>Our focus is consistent quality, dependable supply and responsive service to trade customers.</p>
     </div>
-    <div class="split-img">{picture("factory-line", "Production line at Greenstar, Hyderabad")}</div>
+    <div class="split-img">{picture(IMG["line"], "Winding wire production line at Greenstar, Balanagar, Hyderabad")}</div>
   </div>
 </section>
 
@@ -402,11 +478,11 @@ def page_about():
 
 <section class="section section-alt">
   <div class="wrap gallery" aria-label="Product photos">
-    {picture("copper-trio", "Three spools of enamelled copper winding wire", sizes="(max-width: 860px) 100vw, 50vw")}
-    {picture("copper-stack", "Stacked spools of copper winding wire", sizes="(max-width: 860px) 50vw, 25vw")}
-    {picture("spools-pair", "Two spools of enamelled winding wire", sizes="(max-width: 860px) 50vw, 25vw")}
-    {picture("spool-detail", "Close view of enamelled copper wire on spool", sizes="(max-width: 860px) 50vw, 25vw")}
-    {picture("aluminium-pack", "Greenstar aluminium winding wire carton and spools", sizes="(max-width: 860px) 50vw, 25vw")}
+    {picture(IMG["cu_trio"], "Three spools of enamelled copper winding wire", sizes="(max-width: 860px) 100vw, 50vw")}
+    {picture(IMG["cu_stack"], "Stacked spools of super enamelled copper wire", sizes="(max-width: 860px) 50vw, 25vw")}
+    {picture(IMG["pair"], "Two spools of enamelled winding wire", sizes="(max-width: 860px) 50vw, 25vw")}
+    {picture(IMG["detail"], "Close view of enamelled copper winding wire on a spool", sizes="(max-width: 860px) 50vw, 25vw")}
+    {picture(IMG["al_pack"], "Greenstar aluminium winding wire carton and spools", sizes="(max-width: 860px) 50vw, 25vw")}
   </div>
 </section>
 {cta()}</main>
@@ -445,6 +521,27 @@ def spec_table(rows):
         f"<tr><th scope=\"row\">{k}</th><td>{v}</td></tr>" for k, v in rows) + "</tbody></table>"
 
 
+FAQ = [
+    ("What is super enamelled copper wire?",
+     "It is copper winding wire coated with a thin layer of enamel insulation, used to wind motors, transformers and coils. Greenstar supplies it with thermal class 180 °C insulation."),
+    ("What is the difference between copper and aluminium winding wire?",
+     "Copper has higher conductivity, so windings are smaller. Aluminium weighs about 30% of copper for the same volume and costs less, but needs about 1.6 times the cross section for the same resistance."),
+    ("Which wire sizes does Greenstar supply?",
+     "Round enamelled wire in SWG and metric sizes, made to order. The gauge chart on this page lists standard SWG diameters with resistance and weight per km."),
+    ("Which standards does Greenstar winding wire follow?",
+     "Greenstar winding wire follows IEC and NEMA standards and is rated thermal class 180 °C."),
+    ("Do you supply dealers and distributors?",
+     "Yes. Greenstar supplies OEMs, rewinding workshops, dealers and distributors across India. Contact the sales team for dealer terms."),
+    ("How can I get a quotation?",
+     "Send the wire type, size and quantity through the enquiry form, WhatsApp or phone. The sales team responds with pricing and availability."),
+]
+
+
+def faq_html():
+    return "\n      ".join(
+        f'<details><summary>{escape(q)}</summary><p>{escape(a)}</p></details>' for q, a in FAQ)
+
+
 def page_products():
     p = "products.html"
     feats = "".join(f"<li>{t}</li>" for t in [
@@ -474,13 +571,15 @@ def page_products():
         ("Sizes", "SWG and metric, as per order"),
         ("Packing", "Plastic spools in Greenstar cartons"),
     ])
-    return head("Products | Enamelled Copper and Aluminium Winding Wire | Greenstar",
-                "Specifications for Greenstar enamelled copper winding wire and aluminium winding wire, with an SWG to mm gauge chart including resistance and weight per km.",
-                p) + header(p) + f"""<main id="main">
+    faq_ld = {"@type": "FAQPage", "@id": SITE_URL + "products#faq", "mainEntity": [
+        {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in FAQ]}
+    return head("Enamelled Copper & Aluminium Winding Wire | Greenstar",
+                "Specifications of Greenstar super enamelled copper winding wire and aluminium winding wire, class 180 °C, with an SWG to mm gauge chart showing resistance and weight per km.",
+                p, graph=[faq_ld], crumb="Products") + header(p) + f"""<main id="main">
 <section class="page-hero">
   <div class="wrap">
-    <span class="eyebrow">Products</span>
-    <h1>Winding Wire</h1>
+    {breadcrumb("Products")}
+    <h1>Enamelled Copper and Aluminium Winding Wire</h1>
     <p>Enamelled copper and aluminium winding wire, thermal class 180 °C, produced to IEC and NEMA standards.</p>
   </div>
 </section>
@@ -489,13 +588,13 @@ def page_products():
   <div class="wrap">
     <article class="product" id="copper">
       <div class="product-media">
-        {picture("copper-spool", "Enamelled copper winding wire on spool", sizes="(max-width: 1000px) 100vw, 45vw")}
-        {picture("copper-trio", "Three spools of enamelled copper winding wire", sizes="(max-width: 1000px) 100vw, 45vw")}
+        {picture(IMG["cu_spool"], "Super enamelled copper winding wire on a spool", sizes="(max-width: 1000px) 100vw, 45vw")}
+        {picture(IMG["cu_trio"], "Three spools of enamelled copper winding wire", sizes="(max-width: 1000px) 100vw, 45vw")}
       </div>
       <div>
         <span class="eyebrow">Product 01</span>
         <h2>Enamelled Copper Winding Wire</h2>
-        <p class="lead">Copper conductor with enamel insulation for windings that require high conductivity and compact coil size.</p>
+        <p class="lead">Super enamelled copper wire: an annealed copper conductor with enamel insulation, for windings that need high conductivity and a compact coil.</p>
         <h3>Specifications</h3>
         {cu}
         <h3>Features</h3>
@@ -508,8 +607,8 @@ def page_products():
 
     <article class="product" id="aluminium">
       <div class="product-media">
-        {picture("aluminium-spool", "Greenstar aluminium winding wire with carton", sizes="(max-width: 1000px) 100vw, 45vw")}
-        {picture("aluminium-pack", "Aluminium winding wire spool and Greenstar packaging", sizes="(max-width: 1000px) 100vw, 45vw")}
+        {picture(IMG["al_spool"], "Greenstar enamelled aluminium winding wire with carton", sizes="(max-width: 1000px) 100vw, 45vw")}
+        {picture(IMG["al_pack"], "Aluminium winding wire spool and Greenstar packaging", sizes="(max-width: 1000px) 100vw, 45vw")}
       </div>
       <div>
         <span class="eyebrow">Product 02</span>
@@ -531,7 +630,7 @@ def page_products():
   <div class="wrap">
     <div class="section-head">
       <span class="eyebrow">Technical Data</span>
-      <h2>SWG gauge chart</h2>
+      <h2>SWG to mm wire gauge chart</h2>
       <p>Bare conductor diameter, cross sectional area, DC resistance and weight per kilometre at 20 °C.</p>
     </div>
     <div class="table-tools">
@@ -563,6 +662,18 @@ def page_products():
     <p class="note">Nominal values for bare conductor, calculated with resistivity of 0.017241 Ω·mm²/m for copper and 0.028264 Ω·mm²/m for aluminium. Enamel adds to overall diameter depending on grade. For reference only; contact us for exact specifications.</p>
   </div>
 </section>
+
+<section class="section" id="faq">
+  <div class="wrap faq-wrap">
+    <div class="section-head">
+      <span class="eyebrow">FAQ</span>
+      <h2>Frequently asked questions</h2>
+    </div>
+    <div class="faq">
+      {faq_html()}
+    </div>
+  </div>
+</section>
 {cta()}</main>
 """ + footer()
 
@@ -576,14 +687,14 @@ def page_contact():
     wa_li = ""
     if WHATSAPP:
         wa_li = f'<li><div class="ico">{ICONS["whatsapp"]}</div><div><small>WhatsApp</small><a href="{wa_href()}" rel="noopener noreferrer" target="_blank">Chat on WhatsApp</a></div></li>'
-    return head("Contact | Greenstar Winding Wires, Hyderabad",
-                "Contact Greenstar for enamelled copper and aluminium winding wire quotations and dealer enquiries. Balanagar, Hyderabad, Telangana, India.",
-                p) + header(p) + f"""<main id="main">
+    return head("Contact Greenstar | Winding Wire Supplier, Hyderabad",
+                f"Contact Greenstar for super enamelled copper and aluminium winding wire quotations and dealer enquiries. Call {PHONE} or WhatsApp. Balanagar, Hyderabad.",
+                p, crumb="Contact") + header(p) + f"""<main id="main">
 <section class="page-hero">
   <div class="wrap">
-    <span class="eyebrow">Contact</span>
-    <h1>Contact Us</h1>
-    <p>For quotations, size availability and dealer enquiries.</p>
+    {breadcrumb("Contact")}
+    <h1>Contact Greenstar</h1>
+    <p>Winding wire quotations, size availability and dealer enquiries.</p>
   </div>
 </section>
 
@@ -644,7 +755,9 @@ def page_404():
     base = f'<base href="{urlparse(SITE_URL).path}">\n'
     h = head("Page not found | Greenstar", "The page you requested could not be found.", "404.html")
     h = h.replace('<meta charset="utf-8">\n', '<meta charset="utf-8">\n' + base, 1)
-    h = h.replace(f'<link rel="canonical" href="{SITE_URL}404.html">', '<meta name="robots" content="noindex">')
+    h = h.replace(f'<link rel="canonical" href="{SITE_URL}404.html">\n', '')
+    h = h.replace('<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">',
+                  '<meta name="robots" content="noindex, follow">')
     h = h.replace(f'<meta property="og:url" content="{SITE_URL}404.html">\n', '')
     return h + header("") + """<main id="main">
 <section class="section notfound">
@@ -665,10 +778,31 @@ def robots_txt():
 
 
 def sitemap_xml():
-    pages = [("", "1.0"), ("products.html", "0.9"), ("about.html", "0.7"), ("contact.html", "0.8")]
-    urls = "\n".join(f"  <url><loc>{SITE_URL}{p}</loc><priority>{pr}</priority></url>" for p, pr in pages)
+    import datetime
+    today = datetime.date.today().isoformat()
+    pages = [
+        ("", "1.0", [(IMG["hero"], "Winding wire manufacturing plant, Hyderabad"),
+                     (IMG["cu_spool"], "Super enamelled copper winding wire"),
+                     (IMG["al_spool"], "Aluminium winding wire")]),
+        ("products", "0.9", [(IMG["cu_spool"], "Enamelled copper winding wire spool"),
+                             (IMG["cu_trio"], "Enamelled copper wire spools"),
+                             (IMG["al_spool"], "Greenstar aluminium winding wire"),
+                             (IMG["al_pack"], "Aluminium winding wire carton")]),
+        ("about", "0.7", [(IMG["line"], "Enamelled wire production line"),
+                          (IMG["cu_stack"], "Super enamelled copper wire spools"),
+                          (IMG["pair"], "Copper winding wire spools"),
+                          (IMG["detail"], "Enamelled copper wire close up")]),
+        ("contact", "0.8", []),
+    ]
+    out = []
+    for path, pr, imgs in pages:
+        im = "".join(f"\n    <image:image><image:loc>{SITE_URL}assets/img/{n}-1600.webp</image:loc></image:image>"
+                     for n, _ in imgs)
+        out.append(f"  <url>\n    <loc>{SITE_URL}{path}</loc>\n    <lastmod>{today}</lastmod>\n"
+                   f"    <priority>{pr}</priority>{im}\n  </url>")
     return ('<?xml version="1.0" encoding="UTF-8"?>\n'
-            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + "\n</urlset>\n")
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
+            'xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n' + "\n".join(out) + "\n</urlset>\n")
 
 
 def security_txt():
@@ -691,8 +825,8 @@ DirectoryIndex index.html index.php
 # Show the site's own error page for missing addresses, including old WordPress links
 ErrorDocument 404 {root}404.html
 
-# No directory listings
-Options -Indexes
+# No directory listings; no content negotiation (it would interfere with clean addresses)
+Options -Indexes -MultiViews
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
@@ -707,11 +841,24 @@ Options -Indexes
   RewriteCond %{{HTTP:X-Forwarded-Proto}} !https
   RewriteRule ^ https://%{{HTTP_HOST}}%{{REQUEST_URI}} [L,R=301]
 
+  # Old .html addresses to clean addresses: /about.html -> /about, /index.html -> /
+  RewriteCond %{{THE_REQUEST}} \s/+index\.html[\s?] [NC]
+  RewriteRule ^ {root} [L,R=301]
+  RewriteCond %{{THE_REQUEST}} \s/+(about|products|contact)\.html[\s?] [NC]
+  RewriteRule ^ {root}%1 [L,R=301]
+
   # Common WordPress page addresses to their new pages
-  RewriteRule ^(about|about-us|company)/?$ about.html [L,R=301,NC]
-  RewriteRule ^(contact|contact-us|enquiry)/?$ contact.html [L,R=301,NC]
-  RewriteRule ^(products?|shop)(/.*)?$ products.html [L,R=301,NC]
+  RewriteRule ^(about-us|company)/?$ {root}about [L,R=301,NC]
+  RewriteRule ^(contact-us|enquiry)/?$ {root}contact [L,R=301,NC]
+  RewriteRule ^(product|shop)(/.*)?$ {root}products [L,R=301,NC]
+  RewriteRule ^products/.+$ {root}products [L,R=301,NC]
+  RewriteRule ^(about|products|contact)/$ {root}$1 [L,R=301,NC]
   RewriteRule ^(home|index\.php)/?$ {root} [L,R=301,NC]
+
+  # Serve clean addresses from the .html files: /about -> about.html
+  RewriteCond %{{REQUEST_FILENAME}} !-f
+  RewriteCond %{{REQUEST_FILENAME}}.html -f
+  RewriteRule ^([a-z0-9-]+)$ $1.html [L]
 </IfModule>
 
 <IfModule mod_headers.c>
@@ -759,6 +906,12 @@ def main():
              "contact.html": page_contact(), "404.html": page_404(),
              "robots.txt": robots_txt(), "sitemap.xml": sitemap_xml(),
              ".well-known/security.txt": security_txt(), ".htaccess": htaccess()}
+    for name in ("index.html", "about.html", "products.html", "contact.html", "404.html"):
+        files[name] = clean_links(files[name])
+    files[f"{INDEXNOW_KEY}.txt"] = INDEXNOW_KEY
+    for old in ROOT.glob("*.txt"):
+        if len(old.stem) == 32 and old.stem != INDEXNOW_KEY and old.read_text().strip() == old.stem:
+            old.unlink()  # previous IndexNow key file
     for name, text in files.items():
         out = ROOT / name
         out.parent.mkdir(parents=True, exist_ok=True)

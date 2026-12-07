@@ -6,8 +6,8 @@ DirectoryIndex index.html index.php
 # Show the site's own error page for missing addresses, including old WordPress links
 ErrorDocument 404 /404.html
 
-# No directory listings
-Options -Indexes
+# No directory listings; no content negotiation (it would interfere with clean addresses)
+Options -Indexes -MultiViews
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
@@ -22,11 +22,24 @@ Options -Indexes
   RewriteCond %{HTTP:X-Forwarded-Proto} !https
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
+  # Old .html addresses to clean addresses: /about.html -> /about, /index.html -> /
+  RewriteCond %{THE_REQUEST} \s/+index\.html[\s?] [NC]
+  RewriteRule ^ / [L,R=301]
+  RewriteCond %{THE_REQUEST} \s/+(about|products|contact)\.html[\s?] [NC]
+  RewriteRule ^ /%1 [L,R=301]
+
   # Common WordPress page addresses to their new pages
-  RewriteRule ^(about|about-us|company)/?$ about.html [L,R=301,NC]
-  RewriteRule ^(contact|contact-us|enquiry)/?$ contact.html [L,R=301,NC]
-  RewriteRule ^(products?|shop)(/.*)?$ products.html [L,R=301,NC]
+  RewriteRule ^(about-us|company)/?$ /about [L,R=301,NC]
+  RewriteRule ^(contact-us|enquiry)/?$ /contact [L,R=301,NC]
+  RewriteRule ^(product|shop)(/.*)?$ /products [L,R=301,NC]
+  RewriteRule ^products/.+$ /products [L,R=301,NC]
+  RewriteRule ^(about|products|contact)/$ /$1 [L,R=301,NC]
   RewriteRule ^(home|index\.php)/?$ / [L,R=301,NC]
+
+  # Serve clean addresses from the .html files: /about -> about.html
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME}.html -f
+  RewriteRule ^([a-z0-9-]+)$ $1.html [L]
 </IfModule>
 
 <IfModule mod_headers.c>

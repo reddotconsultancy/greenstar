@@ -113,3 +113,16 @@ jobs:
             sleep 10
           done
           echo "::warning::Could not confirm the live page from GitHub's servers (the host may limit these requests). cPanel confirmed the deployment above."
+
+      - name: Notify search engines (IndexNow)
+        continue-on-error: true
+        run: |
+          key=$(grep -oP 'INDEXNOW_KEY = "\K[0-9a-f]{32}' tools/build_site.py)
+          host=${SITE_URL#https://}
+          body=$(jq -n --arg host "$host" --arg key "$key" --arg site "$SITE_URL" \
+            '{host: $host, key: $key, keyLocation: "\($site)/\($key).txt",
+              urlList: ["\($site)/", "\($site)/products", "\($site)/about", "\($site)/contact"]}')
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 \
+                   -H 'Content-Type: application/json; charset=utf-8' \
+                   -d "$body" https://api.indexnow.org/indexnow)
+          echo "IndexNow response: HTTP $code (200 or 202 means accepted)"
