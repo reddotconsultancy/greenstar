@@ -22,7 +22,6 @@ MAPS_URL = "https://www.google.com/maps/search/?api=1&query=Balanagar%2C+Hyderab
 YEAR = "2026"
 # -----------------------------------------------------------------------
 
-STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 0Q13 11 24 12Q13 13 12 24Q11 13 0 12Q11 11 12 0Z"/></svg>'
 
 ICONS = {
     "bolt": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>',
@@ -50,10 +49,10 @@ def picture(name, alt, sizes="(max-width: 860px) 100vw, 50vw", eager=False, w=16
             f'sizes="{sizes}" width="{w}" height="{h}" alt="{escape(alt)}" decoding="async" {load}></picture>')
 
 
-def logo(sub=True):
-    s = '<span class="logo-sub">Winding Wires</span>' if sub else ""
-    return (f'<a class="logo" href="index.html" aria-label="{COMPANY} home">{STAR}'
-            f'<span><span class="logo-text"><span class="lt">green</span><span class="bd">star</span></span>{s}</span></a>')
+def logo(white=False):
+    src = "logo-white.svg" if white else "logo.svg"
+    return (f'<a class="logo" href="index.html" aria-label="{COMPANY} home">'
+            f'<img src="assets/img/{src}" width="633" height="171" alt="{COMPANY}"></a>')
 
 
 def head(title, desc, path):
@@ -131,7 +130,7 @@ def footer():
     return f"""<footer class="site-footer">
   <div class="wrap footer-grid">
     <div>
-      {logo()}
+      {logo(white=True)}
       <p>Manufacturer of enamelled copper and aluminium winding wire for motors, transformers and electrical equipment.</p>
     </div>
     <div>

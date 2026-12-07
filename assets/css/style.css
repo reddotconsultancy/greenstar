@@ -61,13 +61,8 @@ ul { margin: 0; padding: 0; }
   border-bottom: 1px solid var(--line);
 }
 .nav { display: flex; align-items: center; justify-content: space-between; height: 72px; gap: 1.5rem; }
-.logo { display: inline-flex; align-items: flex-start; gap: .1rem; color: var(--g-600); line-height: 1; }
-.logo:hover { text-decoration: none; color: var(--g-600); }
-.logo svg { width: 15px; height: 15px; margin-top: -2px; flex: none; }
-.logo-text { font-size: 1.7rem; letter-spacing: -.035em; }
-.logo-text .lt { font-weight: 350; }
-.logo-text .bd { font-weight: 750; }
-.logo-sub { display: block; font-size: .62rem; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-top: .3rem; }
+.logo { display: inline-flex; align-items: center; line-height: 0; }
+.logo img { height: 42px; width: auto; }
 
 .menu { display: flex; align-items: center; gap: .25rem; list-style: none; }
 .menu a { display: block; padding: .55rem .9rem; border-radius: 8px; color: var(--ink); font-weight: 500; font-size: .95rem; }
@@ -239,8 +234,7 @@ th, td { text-align: left; padding: .7rem .9rem; border-bottom: 1px solid var(--
 /* Footer */
 .site-footer { background: var(--g-950); color: rgba(255, 255, 255, .78); padding: 3.5rem 0 0; font-size: .93rem; margin-top: 0; }
 .footer-grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1.6fr; gap: 2rem; padding-bottom: 2.75rem; }
-.site-footer .logo, .site-footer .logo:hover { color: #fff; }
-.site-footer .logo-sub { color: rgba(255, 255, 255, .6); }
+.site-footer .logo img { height: 46px; }
 .site-footer h4 { color: #fff; font-size: .82rem; text-transform: uppercase; letter-spacing: .12em; margin: 0 0 1rem; }
 .site-footer ul { list-style: none; display: grid; gap: .55rem; }
 .site-footer a { color: rgba(255, 255, 255, .78); }
@@ -283,7 +277,7 @@ th, td { text-align: left; padding: .7rem .9rem; border-bottom: 1px solid var(--
   .footer-grid { grid-template-columns: 1fr; }
   .hero::after { background: linear-gradient(180deg, rgba(4, 38, 26, .88), rgba(7, 58, 34, .9)); }
   .search { min-width: 0; width: 100%; }
-  .logo-text { font-size: 1.5rem; }
+  .logo img { height: 36px; }
 }
 @media print {
   .site-header, .site-footer, .cta, .menu-toggle { display: none; }
